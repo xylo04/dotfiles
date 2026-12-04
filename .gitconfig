@@ -1,42 +1,53 @@
 [user]
-name = Chris Keller
-email = xylo04@gmail.com
-signingkey = C860B5A8D2AD6CA3
+	name = Chris Keller
+	email = xylo04@gmail.com
+	signingkey = C860B5A8D2AD6CA3
 
 [alias]
-l = log --pretty=format:'%C(yellow)%h%C(white) %an <%ae> %>|(80)%ai%Creset%n%C(bold)%w(0,4,4)%s%C(reset)%n%+b'
-ll = log --stat
-lp = log -p
-lg = log --graph --branches --boundary --oneline
-lgm = log --graph --branches --boundary --oneline origin/main..
-gjf = !~/git/dotfiles/gitgjf
-lsskip = !git ls-files -v . | grep ^S
-skip = update-index --skip-worktree
-unskip = update-index --no-skip-worktree
-myclean = clean -fdx --exclude=.idea --exclude=.env
-root = rev-parse --show-toplevel
+	l = log --pretty=format:'%C(yellow)%h%C(white) %an <%ae> %>|(80)%ai%Creset%n%C(bold)%w(0,4,4)%s%C(reset)%n%+b'
+	ll = log --stat
+	lp = log -p
+	lg = log --graph --branches --boundary --oneline
+	lgm = log --graph --branches --boundary --oneline origin/main..
+	gjf = !~/git/dotfiles/gitgjf
+	lsskip = !git ls-files -v . | grep ^S
+	skip = update-index --skip-worktree
+	unskip = update-index --no-skip-worktree
+	myclean = clean -fdx --exclude=.idea --exclude=.env
+	root = rev-parse --show-toplevel
 
 [diff]
-tool = vscode
+	tool = vscode
 
 [difftool "vscode"]
-cmd = code --wait --diff $LOCAL $REMOTE
+	cmd = code --wait --diff $LOCAL $REMOTE
 
 [merge]
-tool = vscode
+	tool = vscode
 
 [mergetool "vscode"]
-cmd = code --wait $MERGED
+	cmd = code --wait $MERGED
 
 [push]
-default = simple
-autoSetupRemote = true
+	default = simple
+	autoSetupRemote = true
 
 [pull]
-rebase = true
+	rebase = true
 
 [init]
-defaultBranch = main
+	defaultBranch = main
 
 [core]
-editor = vi
+	editor = vi
+
+[url "git@github.com:"]
+	insteadOf = https://github.com/
+
+[credential "https://github.com"]
+	helper =
+	helper = !gh auth git-credential
+
+[credential "https://gist.github.com"]
+	helper =
+	helper = !gh auth git-credential
