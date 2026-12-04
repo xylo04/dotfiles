@@ -2,10 +2,6 @@
 # see /usr/share/doc/bash/examples/startup-files (in the package bash-doc)
 # for examples
 
-if [ -s ~/.profile ]; then
-	source ~/.profile
-fi
-
 # If not running interactively, don't do anything
 case $- in
     *i*) ;;
@@ -117,44 +113,10 @@ if ! shopt -oq posix; then
     . /usr/share/bash-completion/bash_completion
   elif [ -f /etc/bash_completion ]; then
     . /etc/bash_completion
-  elif [ -f /opt/homebrew/etc/profile.d/bash_completion.sh ]; then
-    . "/opt/homebrew/etc/profile.d/bash_completion.sh"
   fi
 fi
 
-### xylo04 additions ###
-
-# git completion on Mac
-if [ -f /usr/local/etc/bash_completion ]; then
-  . /usr/local/etc/bash_completion
+# Personal interactive setup; keep the distro defaults above.
+if [ -r "$HOME/.bash/interactive.sh" ]; then
+    . "$HOME/.bash/interactive.sh"
 fi
-
-# prompt
-if [ -f ~/.bash/git-prompt.sh ]; then
-  . ~/.bash/git-prompt.sh
-fi
-
-# tmux
-if command -v tmux &> /dev/null ; then
-    if [[ "$TERM" != "screen" && -z "$TERM_PROGRAM" && -z "$TERMINAL_EMULATOR" ]]; then
-        # Attempt to discover a detached session and attach 
-        # it, else create a new session
-        tmux new -A -s $USER
-    else
-        if [ ! -n "$SSH_CLIENT" ] || [ ! -n "$SSH_TTY" ]; then
-
-            # One might want to do other things in this case, 
-            # here I print my motd, but only on servers where 
-            # one exists
-
-            # If inside tmux session then print MOTD
-            MOTD=/var/run/motd.dynamic
-            if [ -f $MOTD ]; then
-                cat $MOTD
-            fi
-        fi
-    fi
-fi
-alias tmx='tmux new -A -s $USER'
-
-export BASH_SILENCE_DEPRECATION_WARNING=1

@@ -41,7 +41,8 @@ sudo usermod -a -G dialout,tty,audio,plugdev,docker,vboxusers $USER
 
 if [ $installDev = "y" ]; then
   pip3 install -r ~/bin/requirements.txt
-  wget -qO- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | bash
+  # The tracked Bash hook initializes NVM; do not let the installer rewrite it.
+  wget -qO- https://raw.githubusercontent.com/nvm-sh/nvm/master/install.sh | PROFILE=/dev/null bash
 fi
 
 sudo cp ~/.config/yadm/*.rules /etc/udev/rules.d/

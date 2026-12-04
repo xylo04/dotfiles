@@ -8,87 +8,53 @@
 # for ssh logins, install and configure the libpam-umask package.
 #umask 022
 
-# set PATH so it includes user's private bin if it exists
-if [ -d "$HOME/bin" ] ; then
-    PATH="$HOME/bin:$PATH"
+# User executables and tools; keep this file safe to source with POSIX sh.
+_path_prepend() {
+    [ -d "$1" ] || return 0
+    case ":${PATH:-}:" in
+        *:"$1":*) ;;
+        *) PATH="$1${PATH:+:$PATH}" ;;
+    esac
+}
+
+_path_prepend "$HOME/bin"
+_path_prepend "$HOME/.local/bin"
+_path_prepend "$HOME/go/bin"
+_path_prepend "$HOME/.npm-global/bin"
+_path_prepend "$HOME/lib/google-cloud-sdk/bin"
+
+# macOS-only tools, when installed.
+if [ -x /opt/homebrew/bin/brew ]; then
+    eval "$(/opt/homebrew/bin/brew shellenv)"
 fi
-
-# set PATH so it includes user's private bin if it exists
-if [ -d "$HOME/.local/bin" ] ; then
-    PATH="$HOME/.local/bin:$PATH"
+_path_prepend "$HOME/Library/Python/3.8/bin"
+if [ -d "$HOME/Library/Android/sdk" ]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+    _path_prepend "$ANDROID_HOME/emulator"
+    _path_prepend "$ANDROID_HOME/platform-tools"
 fi
-
-### xylo04 additions ###
-
-# GPG SSH auth
-if [[ $SSH_AUTH_SOCK != /tmp/ssh* ]] ; then
-    export GPG_TTY="$(tty)"
-    export SSH_AUTH_SOCK=$(gpgconf --list-dirs agent-ssh-socket)
-    gpgconf --launch gpg-agent
+if [ -d "$HOME/.rvm/bin" ]; then
+    case ":${PATH:-}:" in
+        *:"$HOME/.rvm/bin":*) ;;
+        *) PATH="${PATH:+$PATH:}$HOME/.rvm/bin" ;;
+    esac
 fi
+unset -f _path_prepend
+export PATH
+export EDITOR="${EDITOR:-vi}"
+export GO111MODULE="${GO111MODULE:-on}"
 
-# golang
-if [ -d "$HOME/go/bin" ] ; then
-    PATH="$HOME/go/bin:$PATH"
-fi
-
-# npm global
-if [ -d "$HOME/.npm-global/bin" ] ; then
-    PATH=$HOME/.npm-global/bin:$PATH
-fi
-
-# pip3
-if [ -d "$HOME/Library/Python/3.8/bin" ] ; then
-    PATH=$HOME/Library/Python/3.8/bin:$PATH
-fi
-
-# gcloud
-if [ -d "$HOME/lib/google-cloud-sdk" ]; then
-    if [ -n "$BASH_VERSION" ]; then
-        [ -s "$HOME/lib/google-cloud-sdk/path.bash.inc" ] && \. "$HOME/lib/google-cloud-sdk/path.bash.inc"
-        [ -s "$HOME/lib/google-cloud-sdk/completion.bash.inc" ] && \. "$HOME/lib/google-cloud-sdk/completion.bash.inc"
+if [ -z "${JAVA_HOME:-}" ] && command -v realpath >/dev/null 2>&1; then
+    if _javac=$(command -v javac) && [ -f "$_javac" ]; then
+        _javac=$(realpath "$_javac") && export JAVA_HOME="$(dirname "$(dirname "$_javac")")"
     fi
-    if [ -n "$ZSH_VERSION" ]; then
-        [ -s "$HOME/lib/google-cloud-sdk/path.zsh.inc" ] && \. "$HOME/lib/google-cloud-sdk/path.zsh.inc"
-        [ -s "$HOME/lib/google-cloud-sdk/completion.zsh.inc" ] && \. "$HOME/lib/google-cloud-sdk/completion.zsh.inc"
+    unset _javac
+fi
+
+# if running bash
+if [ -n "${BASH_VERSION:-}" ]; then
+    # include .bashrc if it exists
+    if [ -f "$HOME/.bashrc" ]; then
+	. "$HOME/.bashrc"
     fi
 fi
-
-# sdkman
-if [ -d $HOME/.sdkman ]; then
-    SDKMAN_DIR="$HOME/.sdkman"
-    [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]] && source "$HOME/.sdkman/bin/sdkman-init.sh"
-fi
-if command -v javac &> /dev/null; then
-    JAVA_HOME="$(dirname $(dirname $(realpath $(which javac))))"
-fi
-
-# Node version manager
-if [ -d $HOME/.nvm ]; then
-    NVM_DIR="$HOME/.nvm"
-    [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-    [ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"
-fi
-
-# Ruby version manager
-if [ -d $HOME/.rvm ]; then
-  PATH="$PATH:$HOME/.rvm/bin"
-  [[ -s "$HOME/.rvm/scripts/rvm" ]] && source "$HOME/.rvm/scripts/rvm"
-fi
-
-# Homebrew
-if [ -d /opt/homebrew ]; then
-  eval "$(/opt/homebrew/bin/brew shellenv)"
-fi
-
-# Android SDK
-if [ -d $HOME/Library/Android/sdk ]; then
-    export ANDROID_HOME=$HOME/Library/Android/sdk
-    export PATH=$PATH:$ANDROID_HOME/emulator
-    export PATH=$PATH:$ANDROID_HOME/platform-tools
-fi
-
-EDITOR=vi
-GO111MODULE=on
-GPG_TTY=$(tty)
-
