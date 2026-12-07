@@ -1,0 +1,24 @@
+#!/bin/bash
+# Usage: find_git_repos [root] (default: ~/src)
+# Print sorted, absolute paths to the outermost repositories under root.
+
+root=${1:-$HOME/src}
+root=$(CDPATH= cd -- "$root" && pwd) || exit $?
+
+shopt -s dotglob nullglob
+
+scan_repos() {
+    local dir=$1 child
+    if [[ -d ${dir%/}/.git && ! -L ${dir%/}/.git ]]; then
+        printf '%s\n' "$dir"
+        return  # Prune this subtree without spawning a test process per directory.
+    fi
+
+    for child in "${dir%/}"/*/; do
+        child=${child%/}
+        [[ ! -L $child ]] || continue
+        scan_repos "$child"
+    done
+}
+
+scan_repos "$root" | LC_ALL=C sort

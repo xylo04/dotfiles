@@ -1,55 +1,69 @@
 #!/bin/bash
 
-SRC=${1:-$HOME/src}
-START=`pwd`
-PULL_ALL_CACHE_SECS=${PULL_ALL_CACHE_SECS:-600}
+CACHE_SECONDS=${PULL_ALL_CACHE_SECS:-600}
+RED=$'\033[31m'
+RESET=$'\033[0m'
+BRANCH_ICON=''
 
-# update SRC to be an absolute path
-cd $SRC
-SRC=`pwd`
+with_red_stderr() (
+    set -o pipefail
+    # Keep stdout untouched; send only stderr through the color filter.
+    "$@" 2>&1 >&3 | sed "s/^.*/${RED}&${RESET}/" >&2
+) 3>&1
 
-# colorize output
-color()(set -o pipefail;"$@" 2>&1>&3|sed $'s,.*,\e[31m&\e[m,'>&2)3>&1
+recently_fetched() {
+    local fetch_head=.git/FETCH_HEAD now modified
+    [[ -f $fetch_head ]] || return 1
 
-function git_pull {
-	cd $1
-	# if the repo has been updated in the past 10 minutes, skip it
-	if [ -f .git/FETCH_HEAD ]; then
-		now=$(date +%s)
-		updated=$(date -r .git/FETCH_HEAD +%s)
-		age=$(($now - $updated))
-		if [ $age -lt $PULL_ALL_CACHE_SECS ]; then
-			# echo "Skipping $1, FETCH_HEAD is $age seconds old"
-			return
-		fi
-	fi
-	if git config --get pull.skip | grep -q 'true'; then
-		echo  "$1 pull.skip"
-		return
-	fi
-	branch=$(git symbolic-ref --short -q HEAD)
-    echo -n "$1 "
-    # if branch is not main or master, print it in red
-    if [ "$branch" != "main" ] && [ "$branch" != "master" ]; then
-        RED='\033[0;31m'
-        RESET='\033[0m'
-        echo -e "${RED}${branch}${RESET}"
-    else
-        echo "${branch}"
-    fi
-	color git fetch --all -Ppqtf
-	color git pull -q
+    # GNU date (Linux/Git Bash), then BSD stat (macOS).
+    modified=$(date -r "$fetch_head" +%s 2>/dev/null) ||
+        modified=$(stat -f '%m' "$fetch_head" 2>/dev/null) || return 1
+    now=$(date +%s) || return 1
+    [[ $modified =~ ^[0-9]+$ ]] || return 1
+
+    [ "$((now - modified))" -lt "$CACHE_SECONDS" ]
 }
 
-# ctrl-c exits the entire script
-trap "echo; exit" INT
+print_branch() {
+    local repo=$1 branch=$2
+    case $branch in
+        main|master) printf '%s %s%s\n' "$repo" "$BRANCH_ICON" "$branch" ;;
+        *) printf '%s %s%s%s%s\n' "$repo" "$RED" "$BRANCH_ICON" "$branch" "$RESET" ;;
+    esac
+}
 
-# make sure security key is unlocked
-ssh -Nf git@github.com
+pull_repo() (
+    local repo=$1 branch
+    CDPATH= cd -- "$repo" || return
+    recently_fetched && return 0
 
-gitdirs=$(find $SRC -name .git -type d 2>/dev/null | sed 's#/.git$##g' | sort)
-for f in $gitdirs; do
-	git_pull $f
-done
+    if git config --get pull.skip | grep -q 'true'; then
+        printf '%s pull.skip\n' "$repo"
+        return 0
+    fi
 
-cd $START
+    branch=$(git symbolic-ref --short -q HEAD)
+    print_branch "$repo" "$branch"
+    with_red_stderr git fetch --all -Ppqtf
+    with_red_stderr git pull -q
+)
+
+main() {
+    local script_dir repo_list repo
+    script_dir=$(dirname -- "${BASH_SOURCE[0]}") || return
+    repo_list=$("$script_dir/find_git_repos" "$@") || return
+
+    # Prime the security key, but continue if GitHub refuses forwarding.
+    ssh -Nf git@github.com
+
+    while IFS= read -r repo; do
+        [[ -n $repo ]] || continue
+        pull_repo "$repo"
+    done <<< "$repo_list"
+
+    # Match the original batch behavior: report failures but keep going.
+    return 0
+}
+
+trap 'printf "\n"; exit' INT
+main "$@"
